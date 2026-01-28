@@ -152,28 +152,65 @@ The Kafka container is configured in .venv/docker-compose.yaml with the followin
 elements.append(Paragraph(kafka_config_text, normal_style))
 elements.append(Spacer(1, 0.15*inch))
 
+# ===== POSTGRESQL CONFIGURATION =====
+elements.append(Paragraph("5.1 PostgreSQL Configuration", heading_style))
+postgres_config_text = """
+<b>Docker Compose Setup:</b><br/>
+PostgreSQL is containerized and automatically initialized via Docker Compose.<br/>
+<br/>
+<b>Connection Details:</b><br/>
+• Host: localhost<br/>
+• Port: 5432<br/>
+• Database: retail_orders_db<br/>
+• Username: retail_user<br/>
+• Password: retail_password<br/>
+<br/>
+<b>Volume Configuration:</b><br/>
+• Data persists in: venv_postgres_data volume<br/>
+• Survives container restart<br/>
+• Located in Docker's managed storage<br/>
+<br/>
+<b>Initialization:</b><br/>
+• Database automatically created on first run<br/>
+• User and permissions set via environment variables<br/>
+• Tables created on demand by consumer.py<br/>
+"""
+elements.append(Paragraph(postgres_config_text, normal_style))
+elements.append(Spacer(1, 0.15*inch))
+
 # ===== KEY FEATURES =====
 elements.append(Paragraph("6. Key Features", heading_style))
 features_text = """
 <b>Producer Features:</b><br/>
 ✓ Multi-threaded order generation (configurable workers)<br/>
-✓ 50 realistic products with dynamic SKUs and pricing<br/>
-✓ Order IDs generated via UUID<br/>
-✓ Configurable order quantities (1-5 units)<br/>
-✓ Staggered order creation (0.5-2.0 second intervals)<br/>
+✓ 100 realistic products with dynamic names and pricing<br/>
+✓ 8-digit order ID generation<br/>
+✓ Asynchronous order lifecycle transitions<br/>
+✓ Fast order creation: 5+ orders per second<br/>
 ✓ JSON serialization for Kafka messages<br/>
-✓ Test mode with limited orders (3 orders)<br/>
+✓ Test mode with limited orders<br/>
 ✓ Graceful shutdown with producer.flush()<br/>
 <br/>
 <b>Consumer Features:</b><br/>
 ✓ Real-time order event processing<br/>
 ✓ Consumer group management<br/>
 ✓ Auto-commit offset tracking<br/>
+✓ Automatic PostgreSQL persistence<br/>
 ✓ Formatted event display<br/>
 ✓ Continuous listening mode<br/>
+✓ Database initialization on startup<br/>
+<br/>
+<b>PostgreSQL Features:</b><br/>
+✓ Persistent data storage with ACID compliance<br/>
+✓ Automatic table creation (schema management)<br/>
+✓ UPSERT logic for order updates<br/>
+✓ Indexed queries for fast retrieval<br/>
+✓ Transaction support<br/>
+✓ Data integrity constraints<br/>
+✓ Connection pooling support<br/>
 <br/>
 <b>System Features:</b><br/>
-✓ Docker containerization<br/>
+✓ Docker containerization for all services<br/>
 ✓ Multi-threaded concurrent processing<br/>
 ✓ Error handling and retry logic<br/>
 ✓ Configurable delays and parameters<br/>
@@ -191,7 +228,7 @@ setup_text = """
 <b>Prerequisites:</b><br/>
 • Python 3.7+<br/>
 • Docker & Docker Compose installed<br/>
-• 9092 port available for Kafka<br/>
+• Ports 5432 (PostgreSQL) and 9092 (Kafka) available<br/>
 <br/>
 <b>Step 1: Install Dependencies</b><br/>
 """
@@ -200,49 +237,234 @@ elements.append(Paragraph("pip install -r requirements.txt", code_style))
 elements.append(Spacer(1, 0.1*inch))
 
 setup_text2 = """
-<b>Step 2: Start Kafka Container</b><br/>
+<b>Step 2: Start Kafka & PostgreSQL Containers</b><br/>
 """
 elements.append(Paragraph(setup_text2, normal_style))
 elements.append(Paragraph("docker compose -f .venv/docker-compose.yaml up -d", code_style))
 elements.append(Spacer(1, 0.1*inch))
 
 setup_text3 = """
-<b>Step 3: Verify Kafka is Running</b><br/>
+<b>Step 3: Verify Both Containers Are Running</b><br/>
 """
 elements.append(Paragraph(setup_text3, normal_style))
 elements.append(Paragraph("docker ps --filter name=kafka", code_style))
+elements.append(Spacer(1, 0.05*inch))
+elements.append(Paragraph("docker ps --filter name=postgres", code_style))
 elements.append(Spacer(1, 0.2*inch))
+
+# ===== POSTGRESQL DETAILED SECTION =====
+elements.append(Paragraph("7.1 PostgreSQL Database Details", heading_style))
+postgres_detail = """
+<b>Database Initialization:</b><br/>
+When the consumer starts, it automatically:<br/>
+1. Connects to PostgreSQL<br/>
+2. Creates the 'orders' table if it doesn't exist<br/>
+3. Creates performance indexes on order_id, status, and timestamp<br/>
+4. Initializes connection for data persistence<br/>
+<br/>
+<b>Schema - Orders Table:</b><br/>
+"""
+elements.append(Paragraph(postgres_detail, normal_style))
+
+schema_code = """CREATE TABLE orders (
+    id SERIAL PRIMARY KEY,
+    order_id VARCHAR(255) UNIQUE NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    product_id INTEGER NOT NULL,
+    product_name VARCHAR(255) NOT NULL,
+    sku VARCHAR(50) NOT NULL,
+    quantity INTEGER NOT NULL,
+    price DECIMAL(10, 2),
+    timestamp TIMESTAMP NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_order_id ON orders(order_id);
+CREATE INDEX idx_status ON orders(status);
+CREATE INDEX idx_timestamp ON orders(timestamp);"""
+elements.append(Paragraph(schema_code, code_style))
+elements.append(Spacer(1, 0.15*inch))
+
+postgres_detail2 = """
+<b>Column Descriptions:</b><br/>
+• <b>id:</b> Auto-increment primary key (surrogate key)<br/>
+• <b>order_id:</b> Unique business identifier (e.g., 10000001)<br/>
+• <b>status:</b> Order status (CREATED, SHIPPED, DELIVERED)<br/>
+• <b>product_id:</b> Reference to product in catalog<br/>
+• <b>product_name:</b> Human-readable product name (denormalized)<br/>
+• <b>sku:</b> Stock Keeping Unit for inventory tracking<br/>
+• <b>quantity:</b> Number of units in order<br/>
+• <b>price:</b> Unit price at time of order<br/>
+• <b>timestamp:</b> When event occurred (from Kafka message)<br/>
+• <b>created_at:</b> When record inserted into database<br/>
+<br/>
+<b>Indexes for Performance:</b><br/>
+• idx_order_id: Fast lookups by order ID<br/>
+• idx_status: Efficient filtering by order status<br/>
+• idx_timestamp: Time-range queries for analysis<br/>
+<br/>
+<b>Data Persistence Strategy:</b><br/>
+The system uses UPSERT logic to handle order updates:<br/>
+"""
+elements.append(Paragraph(postgres_detail2, normal_style))
+
+upsert_code = """INSERT INTO orders (order_id, status, product_id, ...)
+VALUES (%s, %s, %s, ...)
+ON CONFLICT (order_id) DO UPDATE
+SET status = EXCLUDED.status,
+    timestamp = EXCLUDED.timestamp;"""
+elements.append(Paragraph(upsert_code, code_style))
+elements.append(Spacer(1, 0.15*inch))
+
+postgres_detail3 = """
+This ensures:<br/>
+• CREATED event: Creates new row<br/>
+• SHIPPED event: Updates same row (no duplicate)<br/>
+• DELIVERED event: Updates status to final state<br/>
+• Single source of truth for each order<br/>
+"""
+elements.append(Paragraph(postgres_detail3, normal_style))
+elements.append(Spacer(1, 0.2*inch))
+
+# ===== CONNECTING TO POSTGRESQL =====
+elements.append(Paragraph("7.2 Connecting to PostgreSQL", heading_style))
+
+postgres_connect = """
+<b>Method 1: Using psql (Command Line)</b><br/>
+"""
+elements.append(Paragraph(postgres_connect, normal_style))
+elements.append(Paragraph("psql -h localhost -U retail_user -d retail_orders_db", code_style))
+elements.append(Spacer(1, 0.1*inch))
+
+postgres_connect2 = """
+<b>Method 2: Using DBeaver (GUI)</b><br/>
+1. Download from https://dbeaver.io/download/<br/>
+2. Click "New Database Connection" → PostgreSQL<br/>
+3. Enter connection details:<br/>
+   - Server Host: localhost<br/>
+   - Port: 5432<br/>
+   - Database: retail_orders_db<br/>
+   - Username: retail_user<br/>
+   - Password: retail_password<br/>
+4. Test Connection → Finish<br/>
+5. Browse tables and execute queries visually<br/>
+<br/>
+<b>Method 3: Using Python psycopg2</b><br/>
+"""
+elements.append(Paragraph(postgres_connect2, normal_style))
+
+python_connect = """import psycopg2
+
+conn = psycopg2.connect(
+    host="localhost",
+    port=5432,
+    user="retail_user",
+    password="retail_password",
+    database="retail_orders_db"
+)
+cursor = conn.cursor()
+cursor.execute("SELECT * FROM orders LIMIT 5")
+for row in cursor.fetchall():
+    print(row)
+cursor.close()
+conn.close()"""
+elements.append(Paragraph(python_connect, code_style))
+elements.append(Spacer(1, 0.2*inch))
+
+# ===== SQL QUERIES =====
+elements.append(Paragraph("7.3 Common SQL Queries for Analysis", heading_style))
+
+queries_text = """
+<b>Count Total Orders:</b><br/>
+"""
+elements.append(Paragraph(queries_text, normal_style))
+elements.append(Paragraph("SELECT COUNT(*) as total_orders FROM orders;", code_style))
+elements.append(Spacer(1, 0.05*inch))
+
+queries_text2 = """
+<b>Count by Status:</b><br/>
+"""
+elements.append(Paragraph(queries_text2, normal_style))
+elements.append(Paragraph("SELECT status, COUNT(*) as count FROM orders GROUP BY status;", code_style))
+elements.append(Spacer(1, 0.05*inch))
+
+queries_text3 = """
+<b>Recent Orders (Last 10):</b><br/>
+"""
+elements.append(Paragraph(queries_text3, normal_style))
+elements.append(Paragraph("SELECT order_id, status, product_name, quantity FROM orders ORDER BY created_at DESC LIMIT 10;", code_style))
+elements.append(Spacer(1, 0.05*inch))
+
+queries_text4 = """
+<b>Orders Last Hour:</b><br/>
+"""
+elements.append(Paragraph(queries_text4, normal_style))
+elements.append(Paragraph("SELECT COUNT(*) FROM orders WHERE timestamp > NOW() - INTERVAL 1 hour;", code_style))
+elements.append(Spacer(1, 0.05*inch))
+
+queries_text5 = """
+<b>Product Sales Count:</b><br/>
+"""
+elements.append(Paragraph(queries_text5, normal_style))
+elements.append(Paragraph("SELECT product_name, COUNT(*) as times_ordered FROM orders GROUP BY product_name ORDER BY COUNT(*) DESC;", code_style))
+elements.append(Spacer(1, 0.05*inch))
+
+queries_text6 = """
+<b>Revenue by Product:</b><br/>
+"""
+elements.append(Paragraph(queries_text6, normal_style))
+elements.append(Paragraph("SELECT product_name, SUM(price * quantity) as revenue FROM orders GROUP BY product_name;", code_style))
+elements.append(Spacer(1, 0.05*inch))
+
+queries_text7 = """
+<b>Find Specific Order:</b><br/>
+"""
+elements.append(Paragraph(queries_text7, normal_style))
+elements.append(Paragraph("SELECT * FROM orders WHERE order_id = '10000042';", code_style))
+elements.append(Spacer(1, 0.15*inch))
 
 # ===== USAGE INSTRUCTIONS =====
 elements.append(Paragraph("8. Usage Instructions", heading_style))
 
 usage_text1 = """
-<b>Run Producer (Generate Orders)</b><br/>
+<b>Run Consumer First (Process Orders & Store in PostgreSQL)</b><br/>
 """
 elements.append(Paragraph(usage_text1, normal_style))
-elements.append(Paragraph("python producer.py --workers 4", code_style))
-elements.append(Spacer(1, 0.1*inch))
-
-usage_text2 = """
-Test Mode (3 orders only):<br/>
-"""
-elements.append(Paragraph(usage_text2, normal_style))
-elements.append(Paragraph("python producer.py --test --workers 2", code_style))
-elements.append(Spacer(1, 0.1*inch))
-
-usage_text3 = """
-<b>Run Consumer (Process Orders)</b><br/>
-"""
-elements.append(Paragraph(usage_text3, normal_style))
 elements.append(Paragraph("python consumer.py", code_style))
 elements.append(Spacer(1, 0.1*inch))
 
-usage_text4 = """
-<b>Run Both in Separate Terminals</b><br/>
-Terminal 1: python consumer.py<br/>
-Terminal 2: python producer.py<br/>
+usage_text2 = """
+Expected output:<br/>
+[Consumer] Initializing database...<br/>
+[Database] Tables initialized successfully<br/>
+[Consumer] Connected to Kafka broker at localhost:9092<br/>
+[Consumer] Ready to consume orders...<br/>
 <br/>
-This allows you to see both producer output and consumer processing in real-time.
+<b>Run Producer (Generate Orders)</b><br/>
+"""
+elements.append(Paragraph(usage_text2, normal_style))
+elements.append(Paragraph("python producer.py --workers 8", code_style))
+elements.append(Spacer(1, 0.1*inch))
+
+usage_text3 = """
+Test Mode (3 orders only):<br/>
+"""
+elements.append(Paragraph(usage_text3, normal_style))
+elements.append(Paragraph("python producer.py --test --workers 2", code_style))
+elements.append(Spacer(1, 0.1*inch))
+
+usage_text4 = """
+<b>Data Flow in Real-Time:</b><br/>
+<br/>
+Producer generates → Sends to Kafka (retail-orders topic) → Consumer reads<br/>
+→ Validates data → Inserts/Updates PostgreSQL → Display confirmation<br/>
+<br/>
+<b>Run Both in Separate Terminals</b><br/>
+Terminal 1: python consumer.py  (waits for messages)<br/>
+Terminal 2: python producer.py  (generates orders)<br/>
+<br/>
+This allows you to see both producer output and consumer persistence in real-time.<br/>
+Orders are continuously being written to PostgreSQL database!<br/>
 """
 elements.append(Paragraph(usage_text4, normal_style))
 elements.append(Spacer(1, 0.2*inch))
